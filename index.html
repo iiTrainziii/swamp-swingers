@@ -11,7 +11,7 @@ button,select{font-size:16px;margin:3px;padding:8px}
 </style>
 </head>
 <body>
-<div id="ui"><b>Swamp Swingers</b><p id="status">Swing your hands low to move. Touch signs to use them.</p><button id="vr">Enter VR</button></div>
+<div id="ui"><b>Swamp Swingers</b><p id="status">Swing your hands low to move. Hold grip on a tree to climb. Touch signs to use them.</p><button id="vr">Enter VR</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const R=THREE,scene=new R.Scene();scene.background=new R.Color(0x8fc9c0);
@@ -38,6 +38,19 @@ const store=()=>{try{localStorage.swamp=JSON.stringify(save)}catch(e){}};
 function sign(text,x,y,z,w=1){const c=document.createElement('canvas');c.width=512;c.height=96;const t=new R.CanvasTexture(c);const m=new R.Mesh(new R.PlaneGeometry(w,w*96/512),new R.MeshBasicMaterial({map:t,side:R.DoubleSide}));m.position.set(x,y,z);scene.add(m);m.set=s=>{const g=c.getContext('2d');g.fillStyle='#132a1f';g.fillRect(0,0,512,96);g.fillStyle='#fff';g.font='38px sans-serif';g.textAlign='center';g.fillText(s,256,60);t.needsUpdate=true};m.set(text);return m}
 
 const paws=[],bands=[];
+const bushes=[[7,2],[-8,6],[2,-10],[-10,-7],[9,-9]];
+bushes.forEach(([x,z])=>[[-.4,0],[.4,0],[0,.4]].forEach(([a,b])=>ball(.6,0x1f5c38,x+a,.4,z+b,scene)));
+box(3,2.2,.2,0x6b4a2b,-13,1.1,14);[-1.5,1.5].forEach(o=>box(.2,2.2,3,0x6b4a2b,-13+o,1.1,12.5));box(3.4,.2,3.4,0x3b2a18,-13,2.3,12.5);
+[-1,1].forEach(o=>box(1,2.2,.2,0x6b4a2b,-13+o,1.1,11));
+const door=box(1,1.8,.15,0x8c2f1d,-13,.9,11),chest=box(.7,.5,.5,0xffd233,-13,.3,13);chest.visible=false;
+const key=new R.Group();scene.add(key);box(.08,.3,.08,0xffe066,0,0,0,key);ball(.1,0xffe066,0,.2,0,key);
+const quest=sign('Find the key near a bush',-13,2.7,11,2.6);
+let hasKey=false,huntTimer=0;
+function hideKey(){const [x,z]=bushes[Math.floor(Math.random()*bushes.length)];key.position.set(x,.6,z-.9);key.visible=true;door.visible=true;chest.visible=false;hasKey=false;quest.set('Find the key near a bush')}
+function hunt(w){if(key.visible&&w.distanceTo(key.position)<.45){key.visible=false;hasKey=true;quest.set('Got the key! Touch this door')}
+if(hasKey&&door.visible&&w.distanceTo(door.position)<.8){door.visible=false;chest.visible=true;quest.set('Open! Touch the treasure')}
+if(chest.visible&&w.distanceTo(chest.position)<.6){chest.visible=false;hasKey=false;save.coins+=50;store();huntTimer=20;quest.set('+50 coins!')}}
+hideKey();
 const colours=[0x8a5a32,0xd93b3b,0x2f6fe0,0x2fae5b,0xe0529c,0xf0c020];
 const items=[{n:'Gold wristbands',p:20,c:0xffd233},{n:'Neon wristbands',p:60,c:0x33ffe0}];
 function dress(){paws.forEach(m=>m.material.color.setHex(colours[save.colour]));const it=items[save.owned[save.owned.length-1]];bands.forEach(b=>{b.visible=!!it;if(it)b.material.color.setHex(it.c)})}
@@ -54,34 +67,34 @@ sign('MINE  Punch the ores',14,1.7,11,2.4);
 const ores=[];
 [[0xffd233,1,0],[0x3aa0ff,3,10],[0xe0529c,8,30]].forEach(([c,val,need],l)=>{sign('Level '+(l+1)+': needs '+need+' ores mined',11+l*3,1.2,13,2);for(let i=0;i<3;i++){const m=box(.45,.45,.45,c,10.5+l*3+i*.5,.45,14+i*.7);ores.push({m,val,need,wait:0})}});
 
-const hands=[0,1].map(()=>{const i=paws.length,c=ren.xr.getController(i);rig.add(c);paws.push(ball(.09,0x8a5a32,0,0,0,c));[-.06,0,.06].forEach(x=>ball(.03,0xe8c49a,x,0,-.09,c));const b=box(.14,.14,.05,0xffffff,0,0,.1,c);bands.push(b);const h={c,prev:new R.Vector3(),touch:false,src:null};c.addEventListener('connected',e=>h.src=e.data);return h});
+const hands=[0,1].map(()=>{const i=paws.length,c=ren.xr.getController(i);rig.add(c);const paw=ball(.15,0x8a5a32,0,0,0,c);paws.push(paw);const arm=new R.Mesh(new R.CylinderGeometry(.08,.11,.55,10),paw.material);arm.rotation.x=Math.PI/2;arm.position.z=.34;c.add(arm);[-.06,0,.06].forEach(x=>ball(.05,0xe8c49a,x*1.6,0,-.15,c));const b=box(.24,.24,.07,0xffffff,0,0,.16,c);bands.push(b);const h={c,prev:new R.Vector3(),touch:false,src:null};c.addEventListener('connected',e=>h.src=e.data);c.addEventListener('squeezestart',()=>h.grip=true);c.addEventListener('squeezeend',()=>h.grip=false);return h});
 dress();
 
 const keys={};onkeydown=e=>keys[e.code]=true;onkeyup=e=>keys[e.code]=false;
 const vel=new R.Vector3(),clock=new R.Clock(),last=new R.Vector3(),home=new R.Vector3(0,0,-16);
-let turned=false,safe=5,wait=0,flash=0,floor=0;
+let climbing=false,turned=false,safe=5,wait=0,flash=0,floor=0;
 function avoid(p,r){trees.forEach(([x,z])=>{const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);if(d<r&&d>.001){const k=(r-d)/d;p.x+=dx*k-dz*k*.8;p.z+=dz*k+dx*k*.8}})}
 function walk(to,speed,dt){const dx=to.x-monster.position.x,dz=to.z-monster.position.z,d=Math.hypot(dx,dz);if(d<.2)return true;monster.position.x+=dx/d*speed*dt;monster.position.z+=dz/d*speed*dt;monster.rotation.y=Math.atan2(dx,dz);avoid(monster.position,1.2);return false}
 
 ren.setAnimationLoop(()=>{
 const dt=Math.max(.001,Math.min(clock.getDelta(),.05)),vr=ren.xr.isPresenting;
-if(vr){const push=new R.Vector3();let n=0;
- hands.forEach(h=>{const local=h.c.position.clone(),w=new R.Vector3();h.c.getWorldPosition(w);const t=w.y<.3;
-  if(t&&h.touch){push.add(h.prev.clone().sub(local).applyQuaternion(rig.quaternion));n++}h.touch=t;h.prev.copy(local);
+if(vr){const push=new R.Vector3();let n=0;climbing=false;
+ hands.forEach(h=>{const local=h.c.position.clone(),w=new R.Vector3();h.c.getWorldPosition(w);const hold=h.grip&&w.y<6.5&&trees.some(([x,z])=>Math.hypot(w.x-x,w.z-z)<.75);if(hold)climbing=true;const t=w.y<.3||hold;
+  hunt(w);if(t&&h.touch){push.add(h.prev.clone().sub(local).applyQuaternion(rig.quaternion));n++}h.touch=t;h.prev.copy(local);
   buttons.forEach(b=>{if(b.wait<=0&&w.distanceTo(b.s.position)<.35){b.wait=1.2;b.fn();store()}});
   ores.forEach(o=>{if(o.m.visible&&save.mined>=o.need&&w.distanceTo(o.m.position)<.4){o.m.visible=false;o.wait=8;save.coins+=o.val;save.mined++;store()}});
   const g=h.src&&h.src.gamepad;if(g&&h.src.handedness==='right'){const x=g.axes[2]||0;if(Math.abs(x)>.7&&!turned){rig.rotation.y-=Math.sign(x)*Math.PI/6;turned=true}if(Math.abs(x)<.3)turned=false}});
  if(n){push.divideScalar(n);vel.set(push.x/dt*1.5,Math.max(vel.y,push.y/dt),push.z/dt*1.5).clampLength(0,8)}
 }else{vel.x=((keys.KeyD?1:0)-(keys.KeyA?1:0))*4;vel.z=((keys.KeyS?1:0)-(keys.KeyW?1:0))*4}
-buttons.forEach(b=>b.wait-=dt);
+buttons.forEach(b=>b.wait-=dt);if(huntTimer>0&&(huntTimer-=dt)<=0)hideKey();
 ores.forEach(o=>{if(!o.m.visible&&(o.wait-=dt)<=0)o.m.visible=true});
-vel.y-=9.8*dt;rig.position.addScaledVector(vel,dt);
+if(climbing){if(!n)vel.set(0,0,0)}else vel.y-=9.8*dt;rig.position.addScaledVector(vel,dt);
 if(rig.position.y<floor){rig.position.y=floor;vel.y=0;vel.x*=.9;vel.z*=.9}
 rig.position.x=R.MathUtils.clamp(rig.position.x,-19,19);rig.position.z=R.MathUtils.clamp(rig.position.z,-19,19);
 bots.forEach((b,i)=>{const t=clock.elapsedTime*.4+i*2;b.position.set(Math.cos(t)*(4+i*.4),0,Math.sin(t)*(4+i*.4));b.rotation.y=-t});
 const me=new R.Vector3();cam.getWorldPosition(me);
 safe-=dt;flash-=dt;
-const hidden=Math.hypot(me.x,me.z)<2||rig.position.y-floor>1.2;
+const hidden=Math.hypot(me.x,me.z)<2||rig.position.y-floor>1.2||bushes.some(([x,z])=>Math.hypot(me.x-x,me.z-z)<1);
 if(safe<0){
  if(!hidden){last.set(me.x,0,me.z);wait=4;walk(last,2,dt);
   if(Math.hypot(me.x-monster.position.x,me.z-monster.position.z)<1.1){safe=5;flash=1.5;monster.position.copy(home);wait=0}}
@@ -92,7 +105,7 @@ coinSign.set((flash>0?'Caught!  ':'')+'Coins: '+save.coins+'  Ores mined: '+save
 ren.render(scene,cam)});
 
 const msg=document.getElementById('status');
-document.getElementById('vr').onclick=async()=>{try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});cam.position.set(0,0,0);floor=-.6;rig.position.y=floor;ren.xr.setSession(s);safe=5;s.addEventListener('end',()=>{floor=0;cam.position.set(0,1.6,0)})}catch(e){msg.textContent='VR did not start. Open the https link in your headset browser.'}};
+document.getElementById('vr').onclick=async()=>{try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});cam.position.set(0,0,0);floor=-.7;rig.position.y=floor;ren.xr.setSession(s);safe=5;s.addEventListener('end',()=>{floor=0;cam.position.set(0,1.6,0)})}catch(e){msg.textContent='VR did not start. Open the https link in your headset browser.'}};
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)};
 </script>
 </body>
