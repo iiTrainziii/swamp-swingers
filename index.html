@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swamp Swingers</title>
+<style>
+body{margin:0;overflow:hidden;font-family:system-ui,sans-serif}
+#ui{position:fixed;top:8px;left:8px;background:#132a1f;color:#fff;padding:10px;border-radius:8px;max-width:270px}
+button,select{font-size:16px;margin:3px;padding:8px}
+</style>
+</head>
+<body>
+<div id="ui">
+<b>Swamp Swingers</b>
+<p id="status"></p>
+<label>Role preview <select id="role"><option>Player</option><option>Moderator</option><option>Staff</option></select></label><br>
+<button id="vr">Enter VR</button>
+<p>VR: swing your hands against the ground to move. Right stick turns. Press A or X for the mod panel, aim and pull the trigger.<br>Screen test: W A S D.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R=THREE, scene=new R.Scene();
+scene.background=new R.Color(0x8fc9c0);
+const cam=new R.PerspectiveCamera(75,innerWidth/innerHeight,.05,200);
+const rig=new R.Group(); rig.add(cam); scene.add(rig); cam.position.y=1.6;
+const ren=new R.WebGLRenderer({antialias:true});
+ren.setSize(innerWidth,innerHeight); ren.xr.enabled=true; document.body.appendChild(ren.domElement);
+scene.add(new R.HemisphereLight(0xffffff,0x335533,1.1));
+function box(w,h,d,c,x,y,z,p=scene){const m=new R.Mesh(new R.BoxGeometry(w,h,d),new R.MeshLambertMaterial({color:c}));m.position.set(x,y,z);p.add(m);return m}
+box(40,1,40,0x3f6b3a,0,-.5,0);
+for(let i=0;i<30;i++){const a=i*2.4,r=5+i%12;box(.8,6,.8,0x6b4a2b,Math.cos(a)*r,3,Math.sin(a)*r);box(2.5,1.2,2.5,0x2f7d4f,Math.cos(a)*r,6,Math.sin(a)*r)}
+function creature(color,x,z){const g=new R.Group();
+const ball=(r,c,x,y,z,sy=1)=>{const m=new R.Mesh(new R.SphereGeometry(r,12,10),new R.MeshLambertMaterial({color:c}));m.position.set(x,y,z);m.scale.y=sy;g.add(m);return m};
+ball(.4,color,0,.7,0,.9);ball(.3,color,0,1.15,.05,.7);
+[-1,1].forEach(s=>{ball(.11,0xffffff,s*.17,1.38,.12);ball(.05,0x111111,s*.17,1.39,.22);box(.12,.8,.12,color,s*.45,.55,0,g).rotation.z=s*.35;ball(.12,color,s*.6,.15,0,.5);ball(.18,color,s*.25,.25,0)});
+g.position.set(x,0,z);scene.add(g);return g}
+const bots=[creature(0xf2a33a,4,-4),creature(0x4a7bd1,-5,-3),creature(0xd66ba0,3,6)];
+const monster=creature(0x3b1550,0,-14); monster.scale.set(2,2,2);
+[-1,1].forEach(s=>{const h=new R.Mesh(new R.ConeGeometry(.09,.5,8),new R.MeshLambertMaterial({color:0xe8dcb0}));h.position.set(s*.25,1.6,0);h.rotation.z=-s*.5;monster.add(h);const e=new R.Mesh(new R.SphereGeometry(.07,8,8),new R.MeshBasicMaterial({color:0xff3322}));e.position.set(s*.17,1.39,.27);monster.add(e)});
+let speed=2, frozen=false, caught=0, safe=3;
+
+// Mod panel
+const panel=new R.Group(); panel.visible=false; scene.add(panel);
+const buttons=[];
+function label(text){const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.fillStyle='#132a1f';x.fillRect(0,0,512,96);x.fillStyle='#fff';x.font='44px sans-serif';x.textAlign='center';x.fillText(text,256,62);return new R.Mesh(new R.PlaneGeometry(.8,.15),new R.MeshBasicMaterial({map:new R.CanvasTexture(c),side:R.DoubleSide}))}
+const role=document.getElementById('role');
+[['Freeze monster',()=>frozen=!frozen,1],['Send monster away',()=>monster.position.set(0,0,-18),1],['Faster monster (staff)',()=>speed=speed>4?2:speed+1.5,2],['Reset score (staff)',()=>caught=0,2]].forEach(([t,fn,need],i)=>{const b=label(t);b.position.y=.3-i*.18;b.userData={fn,need};panel.add(b);buttons.push(b)});
+function togglePanel(){if(role.selectedIndex<1)return;panel.visible=!panel.visible;const d=new R.Vector3();cam.getWorldDirection(d);d.y=0;d.normalize();cam.getWorldPosition(panel.position);panel.position.addScaledVector(d,1.2);const p=new R.Vector3();cam.getWorldPosition(p);panel.lookAt(p)}
+
+// Hands
+const hands=[0,1].map(i=>{const c=ren.xr.getController(i);rig.add(c);box(.12,.1,.16,0xc98a4b,0,0,0,c);const h={c,prev:new R.Vector3(),down:false,src:null,touch:false};
+c.addEventListener('connected',e=>h.src=e.data);
+c.addEventListener('selectstart',()=>{if(!panel.visible)return;const o=new R.Vector3(),q=new R.Quaternion();c.getWorldPosition(o);c.getWorldQuaternion(q);const ray=new R.Raycaster(o,new R.Vector3(0,0,-1).applyQuaternion(q));const hit=ray.intersectObjects(buttons)[0];if(hit&&role.selectedIndex>=hit.object.userData.need)hit.object.userData.fn()});return h});
+
+const keys={}; onkeydown=e=>{keys[e.code]=true;if(e.code==='KeyM')togglePanel()}; onkeyup=e=>keys[e.code]=false;
+const vel=new R.Vector3(), clock=new R.Clock(); let turned=false;
+const status=document.getElementById('status');
+
+ren.setAnimationLoop(()=>{
+ const dt=Math.min(clock.getDelta(),.05);
+ if(ren.xr.isPresenting){
+  const push=new R.Vector3(); let n=0;
+  hands.forEach(h=>{
+   const local=h.c.position.clone(), world=new R.Vector3(); h.c.getWorldPosition(world);
+   const touching=world.y<.35;
+   if(touching&&h.touch){const d=h.prev.clone().sub(local).applyQuaternion(rig.quaternion);push.add(d);n++}
+   h.touch=touching; h.prev.copy(local);
+   const gp=h.src&&h.src.gamepad; if(!gp)return;
+   const a=gp.buttons[4]&&gp.buttons[4].pressed; if(a&&!h.down)togglePanel(); h.down=a;
+   if(h.src.handedness==='right'){const x=gp.axes[2]||0;if(Math.abs(x)>.7&&!turned){rig.rotation.y-=Math.sign(x)*Math.PI/6;turned=true}if(Math.abs(x)<.3)turned=false}
+  });
+  if(n){push.divideScalar(n);vel.set(push.x/dt*1.4,Math.max(vel.y,push.y/dt),push.z/dt*1.4).clampLength(0,8)}
+ } else {
+  vel.x=((keys.KeyD?1:0)-(keys.KeyA?1:0))*4; vel.z=((keys.KeyS?1:0)-(keys.KeyW?1:0))*4;
+ }
+ vel.y-=9.8*dt; rig.position.addScaledVector(vel,dt);
+ if(rig.position.y<0){rig.position.y=0;vel.y=0;vel.x*=.9;vel.z*=.9}
+ rig.position.x=R.MathUtils.clamp(rig.position.x,-19,19); rig.position.z=R.MathUtils.clamp(rig.position.z,-19,19);
+ const me=new R.Vector3(); cam.getWorldPosition(me);
+ bots.forEach((b,i)=>{const t=clock.elapsedTime*.5+i*2;b.position.set(Math.cos(t)*(5+i),0,Math.sin(t)*(5+i));b.rotation.y=-t});
+ safe-=dt;
+ const dx=me.x-monster.position.x, dz=me.z-monster.position.z, dist=Math.hypot(dx,dz);
+ monster.rotation.y=Math.atan2(dx,dz);
+ if(!frozen&&safe<0&&dist>.1){monster.position.x+=dx/dist*speed*dt;monster.position.z+=dz/dist*speed*dt}
+ if(dist<1&&safe<0&&!frozen){caught++;safe=3;monster.position.set(0,0,-18)}
+ status.textContent='Times caught: '+caught;
+ ren.render(scene,cam);
+});
+
+document.getElementById('vr').onclick=async()=>{
+ try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});cam.position.set(0,0,0);ren.xr.setSession(s);safe=5;s.addEventListener('end',()=>cam.position.set(0,1.6,0))}
+ catch(e){status.textContent='VR did not start. Open this page from an https link in your headset browser.'}
+};
+onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)};
+</script>
+</body>
+</html>
