@@ -23,14 +23,17 @@ function box(w,h,d,c,x,y,z,p=scene){const m=new R.Mesh(new R.BoxGeometry(w,h,d),
 function ball(r,c,x,y,z,p){const m=new R.Mesh(new R.SphereGeometry(r,12,10),mat(c));m.position.set(x,y,z);p.add(m);return m}
 box(40,1,40,0x3f6b3a,0,-.5,0);
 const trees=[];
-for(let i=0;i<30;i++){const a=i*2.4,r=5+i%12,x=Math.cos(a)*r,z=Math.sin(a)*r;if(x>9&&z>9)continue;trees.push([x,z]);box(.8,6,.8,0x6b4a2b,x,3,z);box(2.5,1.2,2.5,0x2f7d4f,x,6,z)}
+for(let i=0;i<30;i++){const a=i*2.4,r=5+i%12,x=Math.cos(a)*r,z=Math.sin(a)*r;if((x>9&&z>9)||(x>9&&z<-9))continue;trees.push([x,z]);box(.8,6,.8,0x6b4a2b,x,3,z);box(2.5,1.2,2.5,0x2f7d4f,x,6,z)}
 function monkey(c,x,z){const g=new R.Group();ball(.32,c,0,.65,0,g);ball(.26,c,0,1.15,0,g);ball(.17,0xe8c49a,0,1.1,.16,g);
 [-1,1].forEach(s=>{ball(.11,c,s*.28,1.2,0,g);ball(.04,0x111111,s*.08,1.18,.32,g);box(.12,.65,.12,c,s*.4,.5,0,g).rotation.z=s*.3;box(.14,.4,.14,c,s*.17,.2,0,g)});
-box(.07,.5,.07,c,0,.7,-.4,g).rotation.x=-.8;g.position.set(x,0,z);scene.add(g);return g}
+box(.07,.5,.07,c,0,.7,-.4,g).rotation.x=-.8;ball(.2,0xd9e8b0,0,.6,.17,g);const leaf=ball(.2,0x3fae4a,.05,1.42,0,g);leaf.scale.set(1.3,.25,.8);leaf.rotation.z=.3;g.position.set(x,0,z);scene.add(g);return g}
 const bots=[monkey(0x8a5a32,4,-4),monkey(0x555a66,-5,-3),monkey(0xc9802e,3,6)];
 const monster=monkey(0x3b1550,0,-14);monster.scale.set(2,2,2);
 [-1,1].forEach(s=>{const h=new R.Mesh(new R.ConeGeometry(.09,.5,8),mat(0xe8dcb0));h.position.set(s*.2,1.55,0);h.rotation.z=-s*.5;monster.add(h);ball(.05,0xff3322,s*.08,1.19,.35,monster)});
 
+[-1,1].forEach(s=>{box(.14,1.1,.14,0x4a3b2a,s*.5,.6,0,monster).rotation.z=s*.25;[-.07,0,.07].forEach(o=>box(.04,.25,.04,0xe8dcb0,s*.64+o,.02,.04,monster))});
+box(.3,.12,.06,0x111111,0,1.04,.34,monster);[-.1,0,.1].forEach(o=>box(.04,.06,.02,0xffffff,o,1.08,.38,monster));
+monster.children[0].material.color.setHex(0x4a3b2a);monster.children[1].material.color.setHex(0x4a3b2a);
 let save={coins:0,mined:0,colour:0,owned:[]};
 try{Object.assign(save,JSON.parse(localStorage.swamp||'{}'))}catch(e){}
 const store=()=>{try{localStorage.swamp=JSON.stringify(save)}catch(e){}};
@@ -51,14 +54,29 @@ function hunt(w){if(key.visible&&w.distanceTo(key.position)<.45){key.visible=fal
 if(hasKey&&door.visible&&w.distanceTo(door.position)<.8){door.visible=false;chest.visible=true;quest.set('Open! Touch the treasure')}
 if(chest.visible&&w.distanceTo(chest.position)<.6){chest.visible=false;hasKey=false;save.coins+=50;store();huntTimer=20;quest.set('+50 coins!')}}
 hideKey();
+[[0,-2,4,.2],[-2,0,.2,4],[2,0,.2,4]].forEach(([x,z,w,d])=>box(w,2.4,d,0x39506b,13+x,1.2,-13+z));
+const staffDoor=box(3.8,2.4,.15,0x8c2f1d,13,1.2,-11);
+sign('STAFF ROOM',13,2.7,-11,2);sign('OWNER',12.1,1.9,-14.85,1.2);sign('ADMIN',13.9,1.9,-14.85,1.2);
+box(.9,.6,.5,0x6b4a2b,13,.3,-13.6);sign('STAFF MOD MENU',13,1.35,-13.8,1.2);
+let frozen=false,boost=1;
+[['Freeze monster',()=>frozen=!frozen],['Send monster away',()=>monster.position.set(0,0,-16)],['Fast monster',()=>boost=boost>1?1:1.8],['+100 coins',()=>{save.coins+=100}]].forEach(([t,fn],i)=>button(t,13+(i%2?.4:-.4),.95-Math.floor(i/2)*.17,-13.3,()=>{if(unlocked)fn()},.7,.15));
+const body=ball(.22,0x8a5a32,0,0,0,scene);body.scale.y=1.3;body.material.color.setHex(colours[save.colour]);
 const colours=[0x8a5a32,0xd93b3b,0x2f6fe0,0x2fae5b,0xe0529c,0xf0c020];
 const items=[{n:'Gold wristbands',p:20,c:0xffd233},{n:'Neon wristbands',p:60,c:0x33ffe0}];
 function dress(){paws.forEach(m=>m.material.color.setHex(colours[save.colour]));const it=items[save.owned[save.owned.length-1]];bands.forEach(b=>{b.visible=!!it;if(it)b.material.color.setHex(it.c)})}
 const buttons=[];
-function button(text,x,y,z,fn){const s=sign(text,x,y,z,1);buttons.push({s,fn,wait:0})}
+function button(text,x,y,z,fn,w=1,r=.3){const s=sign(text,x,y,z,w);buttons.push({s,fn,r,wait:0})}
 sign('LOBBY  Stand in the blue ring to be safe',0,1.5,-3,2.4);
 const coinSign=sign('',0,1.15,-3,1.6);
-button('Touch: change colour',0,.7,-3,()=>{save.colour=(save.colour+1)%colours.length;dress()});
+box(3.4,2.3,.1,0x14201a,0,1,-3.12);
+[-4,4].forEach(x=>[-3.5,3].forEach(z=>box(.25,3,.25,0x6b4a2b,x,1.5,z)));box(8.3,.15,.25,0x6b4a2b,0,3,-3.5);box(8.3,.15,.25,0x6b4a2b,0,3,3);
+[0xffd233,0x33ffe0,0xff6ab0,0xffd233].forEach((c,i)=>ball(.12,c,-3+i*2,2.8,-3.5,scene));
+const screen=sign('COMPUTER: enter code',.9,.95,-3,1.3);
+colours.forEach((c,i)=>{const m=box(.18,.18,.06,c,-1.4+i*.24,.35,-3);buttons.push({s:m,r:.11,wait:0,fn:()=>{save.colour=i;dress()}})});
+button('Snap turn: on/off',-.8,.65,-3,()=>{save.noTurn=!save.noTurn;screen.set('Snap turn '+(save.noTurn?'OFF':'ON'))},.9,.25);
+let code='',unlocked=false;
+for(let i=1;i<=9;i++)button(String(i),.6+(i-1)%3*.3,.7-Math.floor((i-1)/3)*.23,-3,()=>{code+=i;screen.set('Code: '+'*'.repeat(code.length));if(code.length===4){unlocked=code==='7391';screen.set(unlocked?'Staff room unlocked':'Wrong code');code=''}},.25,.12);
+sign('Public and private rooms: coming with online',0,1.95,-3,2.6);
 items.forEach((it,i)=>button(it.n+': '+it.p,-2.5,.9-i*.3,-2,()=>{if(save.owned.includes(i)){save.owned=save.owned.filter(n=>n!==i).concat(i)}else if(save.coins>=it.p){save.coins-=it.p;save.owned.push(i)}dress()}));
 sign('SHOP',-2.5,1.25,-2);
 const safeRing=new R.Mesh(new R.CircleGeometry(2,32),new R.MeshBasicMaterial({color:0x3aa0ff}));safeRing.rotation.x=-Math.PI/2;safeRing.position.set(0,.02,0);scene.add(safeRing);
@@ -81,26 +99,27 @@ const dt=Math.max(.001,Math.min(clock.getDelta(),.05)),vr=ren.xr.isPresenting;
 if(vr){const push=new R.Vector3();let n=0;climbing=false;
  hands.forEach(h=>{const local=h.c.position.clone(),w=new R.Vector3();h.c.getWorldPosition(w);const hold=h.grip&&w.y<6.5&&trees.some(([x,z])=>Math.hypot(w.x-x,w.z-z)<.75);if(hold)climbing=true;const t=w.y<.3||hold;
   hunt(w);if(t&&h.touch){push.add(h.prev.clone().sub(local).applyQuaternion(rig.quaternion));n++}h.touch=t;h.prev.copy(local);
-  buttons.forEach(b=>{if(b.wait<=0&&w.distanceTo(b.s.position)<.35){b.wait=1.2;b.fn();store()}});
+  buttons.forEach(b=>{if(b.wait<=0&&w.distanceTo(b.s.position)<b.r){b.wait=1.2;b.fn();store()}});
   ores.forEach(o=>{if(o.m.visible&&save.mined>=o.need&&w.distanceTo(o.m.position)<.4){o.m.visible=false;o.wait=8;save.coins+=o.val;save.mined++;store()}});
-  const g=h.src&&h.src.gamepad;if(g&&h.src.handedness==='right'){const x=g.axes[2]||0;if(Math.abs(x)>.7&&!turned){rig.rotation.y-=Math.sign(x)*Math.PI/6;turned=true}if(Math.abs(x)<.3)turned=false}});
+  const g=h.src&&h.src.gamepad;if(g&&h.src.handedness==='right'){const x=g.axes[2]||0;if(Math.abs(x)>.7&&!turned&&!save.noTurn){rig.rotation.y-=Math.sign(x)*Math.PI/6;turned=true}if(Math.abs(x)<.3)turned=false}});
  if(n){push.divideScalar(n);vel.set(push.x/dt*1.5,Math.max(vel.y,push.y/dt),push.z/dt*1.5).clampLength(0,8)}
 }else{vel.x=((keys.KeyD?1:0)-(keys.KeyA?1:0))*4;vel.z=((keys.KeyS?1:0)-(keys.KeyW?1:0))*4}
-buttons.forEach(b=>b.wait-=dt);if(huntTimer>0&&(huntTimer-=dt)<=0)hideKey();
+body.material.color.setHex(colours[save.colour]);buttons.forEach(b=>b.wait-=dt);if(huntTimer>0&&(huntTimer-=dt)<=0)hideKey();
 ores.forEach(o=>{if(!o.m.visible&&(o.wait-=dt)<=0)o.m.visible=true});
 if(climbing){if(!n)vel.set(0,0,0)}else vel.y-=9.8*dt;rig.position.addScaledVector(vel,dt);
 if(rig.position.y<floor){rig.position.y=floor;vel.y=0;vel.x*=.9;vel.z*=.9}
 rig.position.x=R.MathUtils.clamp(rig.position.x,-19,19);rig.position.z=R.MathUtils.clamp(rig.position.z,-19,19);
 bots.forEach((b,i)=>{const t=clock.elapsedTime*.4+i*2;b.position.set(Math.cos(t)*(4+i*.4),0,Math.sin(t)*(4+i*.4));b.rotation.y=-t});
 const me=new R.Vector3();cam.getWorldPosition(me);
-safe-=dt;flash-=dt;
-const hidden=Math.hypot(me.x,me.z)<2||rig.position.y-floor>1.2||bushes.some(([x,z])=>Math.hypot(me.x-x,me.z-z)<1);
-if(safe<0){
- if(!hidden){last.set(me.x,0,me.z);wait=4;walk(last,2,dt);
+safe-=dt;flash-=dt;body.position.set(me.x,me.y-.55,me.z);staffDoor.visible=!unlocked;if(!unlocked&&Math.abs(rig.position.x-13)<2.2){const p=rig.position;if(p.z>-15.3&&p.z<-10.7)p.z=-10.7}
+const inStaff=unlocked&&Math.abs(me.x-13)<2&&Math.abs(me.z+13)<2;
+const hidden=inStaff||Math.hypot(me.x,me.z)<2||rig.position.y-floor>1.2||bushes.some(([x,z])=>Math.hypot(me.x-x,me.z-z)<1);
+if(safe<0&&!frozen){
+ if(!hidden){last.set(me.x,0,me.z);wait=4;walk(last,2*boost,dt);
   if(Math.hypot(me.x-monster.position.x,me.z-monster.position.z)<1.1){safe=5;flash=1.5;monster.position.copy(home);wait=0}}
  else if(wait>0){if(walk(last,2,dt)||Math.hypot(monster.position.x,monster.position.z)<3.5)wait-=dt;if(Math.hypot(monster.position.x,monster.position.z)<3)monster.position.setLength(3)}
  else walk(home,1.5,dt)}
-scene.background.setHex(flash>0?0x8a1f4a:0x8fc9c0);
+scene.background.setHex(flash>0?0x050505:0x8fc9c0);
 coinSign.set((flash>0?'Caught!  ':'')+'Coins: '+save.coins+'  Ores mined: '+save.mined);
 ren.render(scene,cam)});
 
